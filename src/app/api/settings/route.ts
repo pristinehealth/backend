@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongoose';
 import Settings from '@/models/Settings';
+import { getServerSession } from 'next-auth/next';
+import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { DATA_OWNER_KEY, validateDataOwner } from '@/lib/dataOwner';
+import { forget } from '@/lib/memo';
+import { OVERTIME_MULTIPLIER_KEY, parseMultiplier } from '@/lib/overtimePolicy';
 
 /** GET /api/settings — returns all settings as { key: value } map */
 export async function GET() {
@@ -22,6 +27,36 @@ export async function POST(req: Request) {
         const body = await req.json();
         const updates: Promise<any>[] = [];
 
+        // `data_owner` decides whether the Perfex sync may overwrite or delete a
+        // group of records. Changing it is a cutover step: superadmin only, and
+        // the value must be a complete, valid map.
+        if (body && Object.prototype.hasOwnProperty.call(body, DATA_OWNER_KEY)) {
+            const session = await getServerSession(authOptions);
+            if ((session?.user as any)?.role !== 'superadmin') {
+                return NextResponse.json(
+                    { error: 'Only a superadmin can change data ownership.' },
+                    { status: 403 }
+                );
+            }
+            const owner = validateDataOwner(body[DATA_OWNER_KEY]);
+            if (!owner) {
+                return NextResponse.json(
+                    { error: 'data_owner must set shifts, clients and staff to "perfex" or "app".' },
+                    { status: 400 }
+                );
+            }
+            body[DATA_OWNER_KEY] = JSON.stringify(owner);
+        }
+
+        // Overtime pay rate: read by payroll, so only a clean value is stored.
+        if (body && Object.prototype.hasOwnProperty.call(body, OVERTIME_MULTIPLIER_KEY)) {
+            const multiplier = parseMultiplier(body[OVERTIME_MULTIPLIER_KEY]);
+            if (multiplier === null) {
+                return NextResponse.json({ error: 'The overtime pay rate must be between 1 and 3 times the hourly rate.' }, { status: 400 });
+            }
+            body[OVERTIME_MULTIPLIER_KEY] = String(multiplier);
+        }
+
         for (const [key, value] of Object.entries(body)) {
             if (typeof value !== 'string' && typeof value !== 'number') continue;
             updates.push(
@@ -34,6 +69,9 @@ export async function POST(req: Request) {
         }
 
         await Promise.all(updates);
+        // Both are read through a short cache elsewhere.
+        forget('business_timezone');
+        forget('overtime_policy');
         return NextResponse.json({ success: true });
     } catch (err: any) {
         return NextResponse.json({ error: err.message }, { status: 500 });

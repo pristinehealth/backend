@@ -3,11 +3,14 @@ import jwt from 'jsonwebtoken';
 import dbConnect from '@/lib/mongoose';
 import Staff from '@/models/Staff';
 import ServiceReport from '@/models/ServiceReport';
-import Project from '@/models/Project';
-import Timesheet from '@/models/Timesheet';
+import Project from '@/models/perfex/Project';
+import Timesheet from '@/models/perfex/Timesheet';
 import { uploadBase64Image } from '@/lib/cloudinary';
 import { getIO } from '@/lib/socket';
 import { fetchPerfex } from '@/lib/perfex';
+import { clockIn, clockOut, getShiftSource, openAppShiftId, MobileShiftError } from '@/lib/mobileShiftService';
+import { isAppShiftId } from '@/lib/scheduling/mobileShape';
+import { startRefusal } from '@/lib/scheduling/shiftSource';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-dev-secret-please-change-in-prod';
 const PERFEX_ENDPOINT = process.env.PERFEX_ENDPOINT;
@@ -27,12 +30,36 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number): nu
     return R * c;
 }
 
+/**
+ * Clock in or out of one of the app's own shifts (SH-…). Recorded in this
+ * database as a TimeEntry; Perfex is not called.
+ */
+async function appShiftAction(staffId: string, body: any) {
+    const shiftId = String(body.task_id);
+    try {
+        if (body.action === 'start') {
+            const { start_time } = await clockIn(shiftId, staffId, { note: body.note, lat: body.user_lat, lng: body.user_lng });
+            try { getIO().to(`staff:${staffId}`).emit('shift:started', { task_id: shiftId, staff_id: staffId, timestamp: Date.now() }); } catch (e) { console.warn('[Socket.IO] Failed to emit shift:started:', e); }
+            return NextResponse.json({ success: true, message: 'Shift started.', data: { start_time } });
+        }
+        if (body.action === 'stop') {
+            await clockOut(shiftId, staffId, {
+                note: body.note, checklist_items: body.checklist_items, questionnaire: body.questionnaire,
+                customer_signature: body.customer_signature, staff_signature: body.staff_signature,
+                lat: body.user_lat, lng: body.user_lng,
+            });
+            try { getIO().to(`staff:${staffId}`).emit('shift:ended', { task_id: shiftId, staff_id: staffId, timestamp: Date.now() }); } catch (e) { console.warn('[Socket.IO] Failed to emit shift:ended:', e); }
+            return NextResponse.json({ success: true, message: 'Shift completed.' });
+        }
+        return NextResponse.json({ error: 'Invalid action payload' }, { status: 400 });
+    } catch (err) {
+        if (err instanceof MobileShiftError) return NextResponse.json({ error: err.message, ...(err.extra ?? {}) }, { status: err.status });
+        throw err;
+    }
+}
+
 export async function POST(req: Request) {
     try {
-        if (!PERFEX_ENDPOINT || !PERFEX_ADMIN_TOKEN) {
-            return NextResponse.json({ error: 'Server missing Perfex credentials' }, { status: 500 });
-        }
-
         const authHeader = req.headers.get('authorization');
         if (!authHeader || !authHeader.startsWith('Bearer ')) {
             return NextResponse.json({ error: 'Unauthorized: Missing or invalid token' }, { status: 401 });
@@ -60,6 +87,23 @@ export async function POST(req: Request) {
 
         await dbConnect();
 
+        // The shift's ID decides which system records it: an app shift (SH-…)
+        // is clocked in this database, anything else in Perfex. A caregiver may
+        // only start a shift from a list they are on (set per caregiver on the
+        // Staff tab). Ending is never refused, so a shift that was running when
+        // the setting changed can always be closed where it was opened.
+        if (action === 'start') {
+            const refusal = startRefusal(await getShiftSource(String(staff_id)), isAppShiftId(task_id));
+            if (refusal) return NextResponse.json({ error: refusal, code: 'shift_source' }, { status: 403 });
+        }
+
+        // The app's own shifts never touch Perfex.
+        if (isAppShiftId(task_id)) return appShiftAction(String(staff_id), body);
+
+        if (!PERFEX_ENDPOINT || !PERFEX_ADMIN_TOKEN) {
+            return NextResponse.json({ error: 'Server missing Perfex credentials' }, { status: 500 });
+        }
+
         // ---------------------------------------------------------
         // ACTION: START SHIFT
         // Create a new Timesheet with no end time (end_time = '0')
@@ -69,7 +113,7 @@ export async function POST(req: Request) {
             // Check BOTH status='4' AND any task with an open embedded timesheet
             // (end_time='0'). A sync may reset status back to '1' while the
             // timesheet is still open, so we can't rely on status alone.
-            const TaskModel = (await import('@/models/Task')).default;
+            const TaskModel = (await import('@/models/perfex/Task')).default;
             const staffIdStr = String(staff_id);
             const assigneeFilter = {
                 $or: [
@@ -99,6 +143,18 @@ export async function POST(req: Request) {
                     }
                 ]
             }).lean();
+
+            // A running timer on one of the app's own shifts blocks this too.
+            const activeAppShiftId = activeTask ? null : await openAppShiftId(staffIdStr);
+            if (activeAppShiftId) {
+                return NextResponse.json(
+                    {
+                        error: 'You already have a shift in progress. Please end that shift before starting a new one.',
+                        active_task_id: activeAppShiftId
+                    },
+                    { status: 409 }
+                );
+            }
 
             if (activeTask) {
                 return NextResponse.json(
@@ -238,7 +294,7 @@ export async function POST(req: Request) {
                     );
 
                     // 1. Pull any stale entry with the same ID (de-dup guard)
-                    const TaskModel = (await import('@/models/Task')).default;
+                    const TaskModel = (await import('@/models/perfex/Task')).default;
                     await TaskModel.updateOne(
                         { id: task_id },
                         { $pull: { timesheets: { id: newTimesheetId } } }
@@ -258,7 +314,7 @@ export async function POST(req: Request) {
                     // The nightly cron will reconcile. Stop-shift will fall back to its own
                     // Perfex GET lookup to find the active timer.
                     // Still update status to In Progress even without a timesheet ID.
-                    const TaskModel = (await import('@/models/Task')).default;
+                    const TaskModel = (await import('@/models/perfex/Task')).default;
                     await TaskModel.updateOne(
                         { id: task_id, status: { $ne: '5' } },
                         { $set: { status: '4' } }
@@ -301,7 +357,7 @@ export async function POST(req: Request) {
             let activeNativeId: string | undefined;
 
             // Query the local Task DB cache to find the active timesheet ID
-            const TaskModel = (await import('@/models/Task')).default;
+            const TaskModel = (await import('@/models/perfex/Task')).default;
             const taskDoc = await TaskModel.findOne({ id: task_id });
 
             if (taskDoc && taskDoc.timesheets) {

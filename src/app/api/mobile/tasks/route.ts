@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongoose';
-import Task, { TaskDocument } from '@/models/Task';
-import Project from '@/models/Project';
+import Task, { TaskDocument } from '@/models/perfex/Task';
+import Project from '@/models/perfex/Project';
 import jwt from 'jsonwebtoken';
+import { countMobileShiftsFor, getShiftSource, mobileShiftsFor, perfexAssignedFilter, perfexRunningFilter } from '@/lib/mobileShiftService';
+import { showsPerfex } from '@/lib/scheduling/shiftSource';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-dev-secret-please-change-in-prod';
 
@@ -36,15 +38,14 @@ export async function GET(req: Request) {
         // 4. Connect to the database
         await dbConnect();
 
-        // 5. Query Tasks assigned to this staff member
-        // Perfex assignees can sometimes be stored as an array of objects [{assigneeid: '1'}] 
-        // or potentially flattened strings depending on the sync parse. We check both.
-        const query = {
-            $or: [
-                { 'assignees.assigneeid': staffid.toString() },
-                { 'assignees': staffid.toString() }
-            ]
-        };
+        // 5. Which lists this caregiver is on: Perfex tasks, the app's own
+        // shifts, or both (set per caregiver on the Staff tab).
+        const staffIdStr = String(staffid);
+        const source = await getShiftSource(staffIdStr);
+
+        // Perfex tasks assigned to this staff member. Someone who is not on
+        // Perfex tasks still gets one they are clocked in to, so it can be ended.
+        const query = showsPerfex(source) ? perfexAssignedFilter(staffIdStr) : perfexRunningFilter(staffIdStr);
 
         const totalTasks = await Task.countDocuments(query);
 
@@ -80,10 +81,18 @@ export async function GET(req: Request) {
             return task;
         }));
 
+        // The app's own shifts (SH-…) for this caregiver, in the same shape,
+        // ahead of the Perfex tasks. They ride on the first page only so
+        // paging through Perfex tasks is unchanged; the total counts them on
+        // every page, because the phone compares it with everything loaded so far.
+        const appShifts = startParam === 0 ? await mobileShiftsFor(staffIdStr, source) : [];
+        const appShiftCount = startParam === 0 ? appShifts.length : await countMobileShiftsFor(staffIdStr, source);
+        tasks.unshift(...appShifts);
+
         return NextResponse.json({
             success: true,
             meta: {
-                total: totalTasks,
+                total: totalTasks + appShiftCount,
                 start: startParam,
                 length: lengthParam
             },

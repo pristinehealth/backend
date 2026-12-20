@@ -2,9 +2,34 @@
 
 import { useState, useEffect } from "react";
 import { 
-    Play, Square, Clock, RefreshCw, Settings, Sliders, Info, Loader2, HelpCircle, Mail, Bell
+    Play, Square, Clock, RefreshCw, Settings, Sliders, Info, Loader2, HelpCircle, Mail, Bell, Database
 } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
+
+type DataOwner = 'perfex' | 'app';
+type DataOwnerMap = { shifts: DataOwner; clients: DataOwner; staff: DataOwner };
+
+const DATA_GROUP_LABELS: Array<{ key: keyof DataOwnerMap; title: string; detail: string }> = [
+    { key: 'shifts', title: 'Shifts & timesheets', detail: 'Tasks and timesheets.' },
+    { key: 'clients', title: 'Clients & contracts', detail: 'Projects and customers.' },
+    { key: 'staff', title: 'Staff', detail: 'Caregivers and office staff.' },
+];
+
+function parseOwner(raw: unknown): DataOwnerMap {
+    const out: DataOwnerMap = { shifts: 'perfex', clients: 'perfex', staff: 'perfex' };
+    try {
+        const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (obj && typeof obj === 'object') {
+            for (const { key } of DATA_GROUP_LABELS) {
+                if (obj[key] === 'app' || obj[key] === 'perfex') out[key] = obj[key];
+            }
+        }
+    } catch {
+        // unreadable value → everything stays with Perfex
+    }
+    return out;
+}
 
 export function SettingsTab() {
     const [isSyncing, setIsSyncing] = useState(false);
@@ -20,6 +45,14 @@ export function SettingsTab() {
     const [notifyNewApplication, setNotifyNewApplication] = useState(true);
     const [notifyApplicantReceived, setNotifyApplicantReceived] = useState(true);
     const [isSavingNotifications, setIsSavingNotifications] = useState(false);
+    const [overtimeMultiplier, setOvertimeMultiplier] = useState("1.5");
+    const [overtimeState, setOvertimeState] = useState<{ saving: boolean; message: string | null; failed: boolean }>({ saving: false, message: null, failed: false });
+    const { data: session } = useSession();
+    const isSuperadmin = (session?.user as { role?: string } | undefined)?.role === 'superadmin';
+    const [savedOwner, setSavedOwner] = useState<DataOwnerMap>(parseOwner(null));
+    const [dataOwner, setDataOwner] = useState<DataOwnerMap>(parseOwner(null));
+    const [isSavingOwner, setIsSavingOwner] = useState(false);
+    const ownerDirty = DATA_GROUP_LABELS.some(({ key }) => savedOwner[key] !== dataOwner[key]);
 
     // Fetch initial cron status and notification preferences on mount
     useEffect(() => {
@@ -44,10 +77,29 @@ export function SettingsTab() {
                     setNotifyReviewerNotes(settingsData.settings['app_notify_reviewer_notes'] !== 'false');
                     setNotifyNewApplication(settingsData.settings['app_notify_new_application'] !== 'false');
                     setNotifyApplicantReceived(settingsData.settings['app_notify_applicant_received'] !== 'false');
+                    if (settingsData.settings['overtime_multiplier']) setOvertimeMultiplier(settingsData.settings['overtime_multiplier']);
+                    const owner = parseOwner(settingsData.settings['data_owner']);
+                    setSavedOwner(owner);
+                    setDataOwner(owner);
                 }
             })
             .catch(err => console.error("Failed to fetch settings:", err));
     }, []);
+
+    const saveOvertime = async () => {
+        setOvertimeState({ saving: true, message: null, failed: false });
+        try {
+            const res = await fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ overtime_multiplier: overtimeMultiplier }),
+            });
+            const data = await res.json().catch(() => ({}));
+            setOvertimeState({ saving: false, failed: !res.ok, message: res.ok ? 'Overtime pay rate saved.' : data.error || 'Could not save the overtime pay rate.' });
+        } catch {
+            setOvertimeState({ saving: false, failed: true, message: 'Could not save the overtime pay rate.' });
+        }
+    };
 
     const saveNotificationPreferences = async () => {
         setIsSavingNotifications(true);
@@ -72,6 +124,39 @@ export function SettingsTab() {
             alert('Error saving notification preferences.');
         } finally {
             setIsSavingNotifications(false);
+        }
+    };
+
+    const saveDataOwner = async () => {
+        const toApp = DATA_GROUP_LABELS.filter(({ key }) => savedOwner[key] === 'perfex' && dataOwner[key] === 'app');
+        const toPerfex = DATA_GROUP_LABELS.filter(({ key }) => savedOwner[key] === 'app' && dataOwner[key] === 'perfex');
+        const lines: string[] = [];
+        if (toApp.length) {
+            lines.push(`Move to this app: ${toApp.map(g => g.title).join(', ')}. The Perfex sync will stop updating these records.`);
+        }
+        if (toPerfex.length) {
+            lines.push(`Return to Perfex: ${toPerfex.map(g => g.title).join(', ')}. The next sync will overwrite these records with Perfex data and delete any that exist only in this app.`);
+        }
+        if (!window.confirm(`${lines.join('\n\n')}\n\nContinue?`)) return;
+
+        setIsSavingOwner(true);
+        try {
+            const res = await fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data_owner: JSON.stringify(dataOwner) }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+                setSavedOwner(dataOwner);
+            } else {
+                alert(data.error || 'Failed to save data ownership.');
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Error saving data ownership.');
+        } finally {
+            setIsSavingOwner(false);
         }
     };
 
@@ -156,15 +241,9 @@ export function SettingsTab() {
 
     return (
         <div className="space-y-6 max-w-4xl">
-            {/* Header */}
-            <div className="border-b border-sidebar-border pb-3">
-                <h2 className="text-xl font-bold tracking-tight text-text-primary">System Settings</h2>
-                <p className="text-xs text-text-muted mt-1">Configure global synchronization parameters, schedules, and developer settings.</p>
-            </div>
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Sync Schedule Card */}
-                <div className="bg-gradient-to-b from-white/[0.04] to-white/[0.01] border border-sidebar-border rounded-2xl p-5 shadow-sm space-y-4">
+                <div className="crm-card border border-sidebar-border rounded-2xl p-5 shadow-sm space-y-4">
                     <h3 className="font-bold text-sm text-text-primary flex items-center gap-2">
                         <Clock className="h-4.5 w-4.5 text-cyan-500" /> Synchronization Scheduler
                     </h3>
@@ -267,7 +346,7 @@ export function SettingsTab() {
                 </div>
 
                 {/* Operations & Control Card */}
-                <div className="bg-gradient-to-b from-white/[0.04] to-white/[0.01] border border-sidebar-border rounded-2xl p-5 shadow-sm space-y-5">
+                <div className="crm-card border border-sidebar-border rounded-2xl p-5 shadow-sm space-y-5">
                     <h3 className="font-bold text-sm text-text-primary flex items-center gap-2">
                         <Sliders className="h-4.5 w-4.5 text-cyan-500" /> Sync Control Panel
                     </h3>
@@ -324,8 +403,82 @@ export function SettingsTab() {
                     </div>
                 </div>
 
+                {/* Overtime Card */}
+                <div className="crm-card space-y-4 p-5 md:col-span-2">
+                    <h3 className="text-sm font-bold text-text-primary">Overtime</h3>
+                    <p className="text-sm text-text-secondary">
+                        Overtime is any time past 40 hours in a Sunday–Saturday week. Whether a caregiver may be scheduled into it is decided where the work is set up:
+                        tick <strong className="font-semibold text-text-primary">Allow overtime</strong> on a task (for every shift attached to it) or on a single shift. Anything else that would pass 40 hours is refused.
+                    </p>
+                    <div className="max-w-xs">
+                        <label htmlFor="overtime-multiplier" className="crm-label">Overtime pay rate <span className="font-normal text-text-muted">(× hourly rate)</span></label>
+                        <input id="overtime-multiplier" type="number" min="1" max="3" step="0.05" inputMode="decimal" className="crm-input" value={overtimeMultiplier} onChange={(e) => setOvertimeMultiplier(e.target.value)} />
+                        <p className="crm-hint">Used by Payroll for any hours past 40 that were worked, whether or not the shift allowed overtime.</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button type="button" className="crm-btn crm-btn-primary" onClick={saveOvertime} disabled={overtimeState.saving}>
+                            {overtimeState.saving && <Loader2 className="h-4 w-4 animate-spin" />} Save overtime pay rate
+                        </button>
+                        {overtimeState.message && <p role={overtimeState.failed ? "alert" : "status"} className={cn("text-sm", overtimeState.failed ? "text-[var(--crm-red)]" : "text-[var(--crm-green)]")}>{overtimeState.message}</p>}
+                    </div>
+                </div>
+
+                {/* Data Ownership Card */}
+                <div className="crm-card border border-sidebar-border rounded-2xl p-5 shadow-sm space-y-4 md:col-span-2">
+                    <h3 className="font-bold text-sm text-text-primary flex items-center gap-2">
+                        <Database className="h-4.5 w-4.5 text-cyan-500" /> Data Ownership
+                    </h3>
+
+                    <p className="text-xs text-text-secondary leading-relaxed">
+                        Choose where each kind of record is managed. While Perfex owns a group, the sync copies it in and this app only reads it.
+                        Once this app owns a group, the sync leaves it alone.
+                    </p>
+
+                    <div className="space-y-3">
+                        {DATA_GROUP_LABELS.map(({ key, title, detail }) => (
+                            <div key={key} className="flex justify-between items-center gap-4 bg-slate-100 dark:bg-black/25 border border-sidebar-border p-3.5 rounded-xl">
+                                <div>
+                                    <span className="text-xs font-bold text-text-primary block">{title}</span>
+                                    <span className="text-[10px] text-text-muted mt-0.5 block">{detail}</span>
+                                </div>
+                                <div className="flex rounded-xl overflow-hidden border border-sidebar-border text-xs font-bold shrink-0" role="group" aria-label={`${title} owner`}>
+                                    {(['perfex', 'app'] as const).map(o => (
+                                        <button
+                                            key={o}
+                                            type="button"
+                                            disabled={!isSuperadmin || isSavingOwner}
+                                            aria-pressed={dataOwner[key] === o}
+                                            onClick={() => setDataOwner(prev => ({ ...prev, [key]: o }))}
+                                            className={cn(
+                                                "px-3 py-1.5 transition-colors disabled:cursor-not-allowed",
+                                                dataOwner[key] === o
+                                                    ? "bg-cyan-500 text-white"
+                                                    : "bg-slate-200 dark:bg-black/30 text-slate-600 dark:text-slate-500 hover:bg-slate-300 dark:hover:bg-white/[0.02]",
+                                                !isSuperadmin && dataOwner[key] !== o && "opacity-50"
+                                            )}
+                                        >{o === 'perfex' ? 'Perfex' : 'This app'}</button>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+
+                        {isSuperadmin ? (
+                            <button
+                                type="button"
+                                onClick={saveDataOwner}
+                                disabled={!ownerDirty || isSavingOwner}
+                                className="bg-cyan-500 hover:bg-cyan-600 disabled:opacity-50 text-white font-bold text-xs px-4 py-2 rounded-xl transition-all shadow-md shadow-cyan-500/10 active:scale-95 w-full md:w-auto"
+                            >
+                                {isSavingOwner ? 'Saving...' : 'Save Data Ownership'}
+                            </button>
+                        ) : (
+                            <p className="text-[11px] text-text-muted">Only a superadmin can change data ownership.</p>
+                        )}
+                    </div>
+                </div>
+
                 {/* Notification Preferences Card */}
-                <div className="bg-gradient-to-b from-white/[0.04] to-white/[0.01] border border-sidebar-border rounded-2xl p-5 shadow-sm space-y-4 md:col-span-2">
+                <div className="crm-card border border-sidebar-border rounded-2xl p-5 shadow-sm space-y-4 md:col-span-2">
                     <h3 className="font-bold text-sm text-text-primary flex items-center gap-2">
                         <Bell className="h-4.5 w-4.5 text-cyan-500" /> Email Notifications
                     </h3>

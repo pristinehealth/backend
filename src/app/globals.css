@@ -308,7 +308,7 @@ html:not(.dark) {
 .border-cyan-500\/20,
 .border-cyan-500\/30,
 .border-cyan-500\/40 {
-  border-color: rgba(249, 115, 22, 0.25) !important;
+  border-color: var(--brand-primary-line, rgba(249, 115, 22, 0.25)) !important;
 }
 
 .focus\:border-cyan-500:focus {
@@ -317,7 +317,7 @@ html:not(.dark) {
 
 .focus\:ring-cyan-500:focus,
 .focus\:ring-cyan-500\/50:focus {
-  --tw-ring-color: rgba(249, 115, 22, 0.5) !important;
+  --tw-ring-color: var(--brand-primary-ring, rgba(249, 115, 22, 0.5)) !important;
 }
 
 .shadow-cyan-500\/10,
@@ -325,4 +325,329 @@ html:not(.dark) {
 .shadow-cyan-500\/25 {
   --tw-shadow-color: rgba(249, 115, 22, 0.2) !important;
   box-shadow: 0 4px 14px 0 var(--tw-shadow-color) !important;
+}
+/* ─────────────────────────────────────────────
+   WORKSPACE — the admin dashboard's design language
+   Scoped to `.crm` (the dashboard root) so the public site keeps its own
+   palette. Cool blue-grey canvas, white panels, a deep navy navigation rail
+   and one teal accent. Generous radii and spacing; depth comes from hairline
+   borders and a soft navy-tinted shadow.
+   Contrast notes: white text on the accent fill is 5:1; accent *text* uses
+   the deeper --crm-accent-text (≥ 4.5:1 on white and on the soft tint).
+   ───────────────────────────────────────────── */
+.crm {
+  --background: #f3f6fb;
+  --foreground: #0f1e3d;
+  --text-primary: #0f1e3d;
+  --text-secondary: #42526b;
+  --text-muted: #5f6f88;
+
+  --surface-card: #ffffff;
+  --border-card: #e3e9f2;
+  --surface-modal: #ffffff;
+  --border-modal: #e3e9f2;
+
+  --bg-input: #ffffff;
+  --border-input: #d3dce9;
+  --text-input: #0f1e3d;
+  --placeholder-input: #8a98ad;
+
+  /* Older tabs colour emphasis (text, and fills with white text) with
+     brand-primary: the teal accent, deep enough to pass both ways. */
+  --brand-primary: #0e7c72;
+  --brand-primary-dark: #0b655d;
+  --brand-primary-light: #7fd6cb;
+  --brand-primary-muted: rgba(14, 124, 114, 0.1);
+  --brand-primary-line: rgba(14, 124, 114, 0.28);
+  --brand-primary-ring: rgba(14, 124, 114, 0.45);
+
+  --crm-primary: #0e7c72;            /* accent fill */
+  --crm-primary-hover: #0b655d;
+  --crm-on-primary: #ffffff;         /* text on the accent fill */
+  --crm-accent-text: #0b6f66;        /* accent used as text */
+  --crm-primary-soft: #e2f4f1;
+  --crm-border: #e3e9f2;
+  --crm-border-strong: #c9d4e3;
+  --crm-hover: #eef3f9;
+  --crm-subtle: #f6f8fc;
+  --crm-shadow-sm: 0 1px 2px rgba(15, 30, 61, 0.04), 0 4px 14px rgba(15, 30, 61, 0.04);
+  --crm-shadow-md: 0 8px 22px rgba(15, 30, 61, 0.10);
+  --crm-shadow-lg: 0 24px 60px rgba(15, 30, 61, 0.26);
+  --crm-radius: 1rem;
+  --crm-radius-sm: 0.75rem;
+
+  /* Navigation rail: deep navy in both themes, the accent as the active fill. */
+  --crm-nav-bg: #0b1c3f;
+  --crm-nav-bg-end: #0a2550;
+  --crm-nav-border: rgba(255, 255, 255, 0.09);
+  --crm-nav-text: #dce5f4;
+  --crm-nav-muted: #93a6c6;
+  --crm-nav-hover: rgba(255, 255, 255, 0.07);
+  --crm-nav-active: #0e8478;
+  --crm-nav-active-text: #ffffff;
+  --crm-scrim: rgba(8, 18, 40, 0.55);
+
+  /* The soft wash behind the page heading. */
+  --crm-wash-a: rgba(14, 124, 114, 0.10);
+  --crm-wash-b: rgba(37, 99, 235, 0.07);
+
+  --sidebar-bg: #ffffff;
+  --sidebar-border: #e3e9f2;
+
+  /* Status colours: text / soft background pairs, each ≥ 4.5:1. */
+  --crm-green: #0b6b4a;  --crm-green-soft: #e1f4ea;
+  --crm-amber: #8a4f08;  --crm-amber-soft: #fdf1d3;
+  --crm-red: #b3261a;    --crm-red-soft: #fde7e4;
+  --crm-blue: #1c4fc4;   --crm-blue-soft: #e4edfd;
+  --crm-violet: #5b3f9f; --crm-violet-soft: #ece6fa;
+  --crm-gray: #46556e;   --crm-gray-soft: #edf1f7;
+
+  background-color: var(--background);
+  color: var(--foreground);
+  color-scheme: light;
+}
+
+.dark .crm {
+  --background: #091327;
+  --foreground: #e8eef9;
+  --text-primary: #e8eef9;
+  --text-secondary: #b6c2d8;
+  --text-muted: #8b9bb8;
+
+  --surface-card: #101c35;
+  --border-card: #1f2e4d;
+  --surface-modal: #101c35;
+  --border-modal: #1f2e4d;
+
+  --bg-input: #091327;
+  --border-input: #2b3c60;
+  --text-input: #e8eef9;
+  --placeholder-input: #6f80a0;
+
+  --brand-primary: #38bfb0;
+  --brand-primary-dark: #2aa597;
+  --brand-primary-light: #8fe3d9;
+  --brand-primary-muted: rgba(56, 191, 176, 0.14);
+  --brand-primary-line: rgba(56, 191, 176, 0.3);
+  --brand-primary-ring: rgba(56, 191, 176, 0.5);
+
+  --crm-primary: #2fb5a6;
+  --crm-primary-hover: #45c7b9;
+  --crm-on-primary: #04211d;
+  --crm-accent-text: #62d5c8;
+  --crm-primary-soft: rgba(47, 181, 166, 0.15);
+  --crm-border: #1f2e4d;
+  --crm-border-strong: #33456b;
+  --crm-hover: #16233f;
+  --crm-subtle: #0d182f;
+  --crm-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --crm-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
+  --crm-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+
+  --crm-nav-bg: #060e1f;
+  --crm-nav-bg-end: #081631;
+  --crm-nav-border: #16233f;
+  --crm-scrim: rgba(2, 6, 16, 0.65);
+
+  --crm-wash-a: rgba(47, 181, 166, 0.10);
+  --crm-wash-b: rgba(80, 130, 255, 0.08);
+
+  --sidebar-bg: #101c35;
+  --sidebar-border: #1f2e4d;
+
+  --crm-green: #7fd3a8;  --crm-green-soft: rgba(80, 180, 130, 0.16);
+  --crm-amber: #edc063;  --crm-amber-soft: rgba(220, 165, 45, 0.16);
+  --crm-red: #f39a8c;    --crm-red-soft: rgba(230, 100, 85, 0.17);
+  --crm-blue: #9fbaf7;   --crm-blue-soft: rgba(100, 140, 240, 0.18);
+  --crm-violet: #c6b0f2; --crm-violet-soft: rgba(150, 120, 220, 0.18);
+  --crm-gray: #b6c2d8;   --crm-gray-soft: rgba(140, 160, 195, 0.16);
+
+  color-scheme: dark;
+}
+
+/* The navigation rail and the wash behind the page heading. */
+.crm-rail { background: linear-gradient(180deg, var(--crm-nav-bg) 0%, var(--crm-nav-bg-end) 100%); }
+.crm-canvas {
+  background-image:
+    radial-gradient(52rem 20rem at 100% -2rem, var(--crm-wash-a), transparent 62%),
+    radial-gradient(34rem 16rem at 62% -6rem, var(--crm-wash-b), transparent 64%);
+  background-repeat: no-repeat;
+}
+
+@layer components {
+  /* Panels */
+  .crm-card {
+    background: var(--surface-card);
+    border: 1px solid var(--crm-border);
+    border-radius: var(--crm-radius);
+    box-shadow: var(--crm-shadow-sm);
+  }
+  .crm-card--hover { transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+  .crm-card--hover:hover { border-color: var(--crm-border-strong); box-shadow: var(--crm-shadow-md); }
+
+  /* Buttons */
+  .crm-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    min-height: 2.5rem; padding: 0.5rem 1rem;
+    border: 1px solid transparent; border-radius: var(--crm-radius-sm);
+    font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .crm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .crm-btn:focus-visible, .crm-focus:focus-visible {
+    outline: 2px solid var(--crm-accent-text); outline-offset: 2px;
+  }
+  .crm-btn-primary { background: var(--crm-primary); color: var(--crm-on-primary); }
+  .crm-btn-primary:hover:not(:disabled) { background: var(--crm-primary-hover); }
+  .crm-btn-secondary { background: var(--surface-card); color: var(--text-primary); border-color: var(--crm-border-strong); }
+  .crm-btn-secondary:hover:not(:disabled) { background: var(--crm-hover); }
+  .crm-btn-ghost { background: transparent; color: var(--text-secondary); }
+  .crm-btn-ghost:hover:not(:disabled) { background: var(--crm-hover); color: var(--text-primary); }
+  .crm-btn-danger { background: var(--surface-card); color: var(--crm-red); border-color: var(--crm-border-strong); }
+  .crm-btn-danger:hover:not(:disabled) { background: var(--crm-red-soft); border-color: color-mix(in oklab, var(--crm-red) 40%, transparent); }
+  .crm-btn-icon { padding: 0.5rem; min-width: 2.5rem; }
+
+  /* Form controls: one height, one radius, one focus ring. */
+  .crm-input {
+    display: block; width: 100%;
+    min-height: 2.75rem; padding: 0.5rem 0.875rem;
+    background: var(--bg-input); color: var(--text-input);
+    border: 1px solid var(--border-input); border-radius: var(--crm-radius-sm);
+    font-size: 0.9375rem; line-height: 1.375rem; text-align: left;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  textarea.crm-input { min-height: 6rem; resize: vertical; }
+  .crm-input::placeholder { color: var(--placeholder-input); }
+  .crm-input:hover:not(:disabled):not(:focus) { border-color: var(--crm-border-strong); }
+  .crm-input:focus, .crm-input:focus-visible, .crm-input[aria-expanded="true"] {
+    border-color: var(--crm-primary-hover);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--crm-primary) 30%, transparent);
+  }
+  .crm-input:disabled { background: var(--crm-subtle); color: var(--text-muted); cursor: not-allowed; }
+  .crm-label { display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
+  .crm-hint { margin-top: 0.375rem; font-size: 0.8125rem; color: var(--text-muted); }
+
+  /* Small text */
+  .crm-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--crm-accent-text); }
+  .crm-th { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+
+  /* Badges: every status carries its text, colour only reinforces it. */
+  .crm-pill {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    padding: 0.125rem 0.5rem; border-radius: 9999px;
+    font-size: 0.75rem; font-weight: 600; line-height: 1.125rem; white-space: nowrap;
+    background: var(--crm-gray-soft); color: var(--crm-gray);
+  }
+  .crm-pill--blue   { background: var(--crm-blue-soft);   color: var(--crm-blue); }
+  .crm-pill--green  { background: var(--crm-green-soft);  color: var(--crm-green); }
+  .crm-pill--amber  { background: var(--crm-amber-soft);  color: var(--crm-amber); }
+  .crm-pill--red    { background: var(--crm-red-soft);    color: var(--crm-red); }
+  .crm-pill--violet { background: var(--crm-violet-soft); color: var(--crm-violet); }
+
+  /* Dropdown surface shared by Select and MultiSelect */
+  .crm-menu {
+    background: var(--surface-card);
+    border: 1px solid var(--crm-border-strong);
+    border-radius: var(--crm-radius-sm);
+    box-shadow: var(--crm-shadow-md);
+    padding: 0.25rem;
+  }
+  .crm-option {
+    display: flex; align-items: center; gap: 0.625rem; width: 100%;
+    padding: 0.5rem 0.625rem; border-radius: 0.5rem;
+    font-size: 0.9375rem; line-height: 1.375rem; text-align: left; color: var(--text-primary);
+    cursor: pointer;
+  }
+  .crm-option[data-active="true"] { background: var(--crm-hover); }
+  .crm-option[aria-selected="true"] { font-weight: 600; }
+
+  .crm-enter { animation: crm-enter 0.16s ease-out both; }
+}
+
+@keyframes crm-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm-enter { animation: none; }
+  .crm * { transition-duration: 0.01ms !important; }
+}
+
+/* Native selects that older tabs still use: same box as .crm-input, with a
+   drawn chevron instead of the browser's. */
+.crm select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23857d70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  padding-right: 2.25rem !important;
+}
+
+/* Older tabs, brought into the same language without rewriting them. */
+.crm .crm-panel,
+html:not(.dark) .crm .crm-panel {
+  background: var(--surface-card);
+  border: 1px solid var(--crm-border);
+  border-radius: var(--crm-radius);
+  box-shadow: var(--crm-shadow-sm);
+  backdrop-filter: none;
+}
+.crm .ui-input { border-radius: var(--crm-radius-sm); }
+.crm .orange-glow, .crm .blue-glow { box-shadow: var(--crm-shadow-sm); }
+.crm ::-webkit-scrollbar { width: 8px; height: 8px; }
+.crm ::-webkit-scrollbar-thumb { background: var(--crm-border-strong); }
+.crm ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+.crm .border-cyan-500\/10, .crm .border-cyan-500\/20, .crm .border-cyan-500\/30, .crm .border-cyan-500\/40 {
+  border-color: color-mix(in oklab, var(--brand-primary) 30%, transparent) !important;
+}
+.crm .focus\:ring-cyan-500:focus, .crm .focus\:ring-cyan-500\/50:focus {
+  --tw-ring-color: color-mix(in oklab, var(--brand-primary) 45%, transparent) !important;
+}
+.crm .shadow-cyan-500\/10, .crm .shadow-cyan-500\/20, .crm .shadow-cyan-500\/25 {
+  --tw-shadow-color: transparent !important;
+  box-shadow: var(--crm-shadow-sm) !important;
+}
+
+/* Older tabs were drawn dark-first with heavy type, mixed radii and deep
+   shadows. Inside the workspace those utilities resolve to this scale, so
+   every screen shares one radius, weight and elevation system. */
+.crm .rounded-3xl, .crm .rounded-2xl { border-radius: var(--crm-radius); }
+.crm .rounded-xl { border-radius: var(--crm-radius-sm); }
+.crm .font-black, .crm .font-extrabold { font-weight: 700; }
+.crm .shadow-md, .crm .shadow-lg, .crm .shadow-xl { box-shadow: var(--crm-shadow-sm); }
+.crm .shadow-2xl { box-shadow: var(--crm-shadow-lg); }
+.crm .backdrop-blur-sm, .crm .backdrop-blur { backdrop-filter: none; }
+.crm .animate-fade-up { animation: none; }
+
+.crm table thead { background: var(--crm-subtle); }
+.crm table th {
+  font-size: 0.75rem !important; font-weight: 600 !important;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-muted) !important;
+}
+.crm table tbody tr { border-color: var(--crm-border); }
+/* A translucent tint laid over a cell's own opaque colour, so a pinned (sticky)
+   cell keeps its tint without showing the rows that scroll under it. */
+.crm .crm-tint-primary { background-image: linear-gradient(var(--crm-primary-soft), var(--crm-primary-soft)); }
+.crm .crm-tint-amber {
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--crm-amber-soft) 55%, transparent),
+    color-mix(in oklab, var(--crm-amber-soft) 55%, transparent));
+}
+.crm .crm-card table.crm-rows tbody tr:hover { background: var(--crm-hover); }
+
+/* Light theme: tints written for a dark canvas (300–500 on a 10% wash) are
+   too faint on paper, so they take the readable status colours instead. */
+html:not(.dark) .crm {
+  .bg-black\/40, .bg-black\/25, .bg-black\/20 { background-color: var(--crm-subtle) !important; }
+  .border-white\/10, .border-white\/\[0\.08\], .border-white\/\[0\.06\], .border-white\/\[0\.04\] { border-color: var(--crm-border) !important; }
+  .text-emerald-400, .text-emerald-500 { color: var(--crm-green) !important; }
+  .text-amber-400, .text-amber-500 { color: var(--crm-amber) !important; }
+  .text-rose-400, .text-rose-500 { color: var(--crm-red) !important; }
+  .text-indigo-400, .text-indigo-500, .text-violet-400, .text-violet-300, .text-indigo-300 { color: var(--crm-violet) !important; }
+  .text-blue-400, .text-blue-300, .text-sky-400 { color: var(--crm-blue) !important; }
+  .text-orange-400, .text-orange-300 { color: var(--crm-accent-text) !important; }
 }

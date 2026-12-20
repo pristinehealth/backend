@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useGetCustomersQuery } from "@/lib/features/api/perfexApi";
+import { PerfexImportButton } from "@/components/PerfexImportModal";
+import { Pagination, usePaged } from "@/components/crm/Pagination";
 import { Loader2, AlertCircle, Building2, MapPin, X, Phone, Globe, Hash, CreditCard, ListTodo, Search } from "lucide-react";
 
 export function CustomersTab() {
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
     const [search, setSearch] = useState("");
-    const { data: rawData, isLoading, error: rtkError } = useGetCustomersQuery();
+    const { data: rawData, isLoading, error: rtkError, refetch } = useGetCustomersQuery();
 
     const customerList: any[] = Array.isArray(rawData) ? rawData : (rawData && Array.isArray((rawData as any).data) ? (rawData as any).data : []);
     const selectedCustomer = selectedCustomerId ? customerList.find(c => c.userid === selectedCustomerId) : null;
@@ -15,6 +17,7 @@ export function CustomersTab() {
     const filtered = search.trim()
         ? customerList.filter(c => `${c.company} ${c.city} ${c.country}`.toLowerCase().includes(search.toLowerCase()))
         : customerList;
+    const pages = usePaged(filtered, search.trim().toLowerCase());
 
     if (isLoading) return <div className="flex justify-center py-20"><Loader2 className="h-10 w-10 text-cyan-500 animate-spin" /></div>;
     if (rtkError) return (
@@ -26,20 +29,23 @@ export function CustomersTab() {
 
     return (
         <>
-            {/* Search */}
-            <div className="relative max-w-sm mb-5">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-                <input
-                    type="text"
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="Search by company or location…"
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-white/10 bg-black/40 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/50 outline-none transition-all"
-                />
+            {/* Search + import */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div className="relative max-w-sm flex-1 min-w-[14rem]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        placeholder="Search by company or location…"
+                        className="w-full pl-9 pr-4 py-2 rounded-xl border border-white/10 bg-black/40 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/50 outline-none transition-all"
+                    />
+                </div>
+                <PerfexImportButton type="customers" onChanged={refetch} />
             </div>
 
             {/* Table */}
-            <div className="bg-gradient-to-b from-white/[0.04] to-white/[0.01] rounded-2xl border border-white/[0.06] overflow-hidden shadow-lg">
+            <div className="crm-card rounded-2xl overflow-hidden shadow-lg">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-sm">
                         <thead>
@@ -58,7 +64,7 @@ export function CustomersTab() {
                                         {search ? `No customers matching "${search}".` : "No customers found."}
                                     </td>
                                 </tr>
-                            ) : filtered.map((customer) => (
+                            ) : pages.rows.map((customer) => (
                                 <tr
                                     key={customer.userid}
                                     onClick={() => setSelectedCustomerId(customer.userid)}
@@ -98,7 +104,8 @@ export function CustomersTab() {
                         </tbody>
                     </table>
                 </div>
-                {filtered.length > 0 && (
+                <Pagination paged={pages} noun="customers" className="border-t border-white/[0.04] p-3" />
+                {filtered.length > 0 && pages.pageCount <= 1 && (
                     <div className="p-3 border-t border-white/[0.04] bg-white/[0.01] text-[10px] font-bold text-slate-500 text-right uppercase tracking-wider">
                         {filtered.length} customer{filtered.length !== 1 ? "s" : ""}
                     </div>
